@@ -1,0 +1,80 @@
+name: Publish dashboard
+
+# Runs when:
+#  - MT5 sends trades with a POST to /dispatches (Dispatch mode),
+#  - anything is pushed to main (Contents-API mode, auto_update.bat, or your own edits),
+#  - you press "Run workflow" in the Actions tab.
+on:
+  repository_dispatch:
+    types: [hfs_trades, hfs_open]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  update-data:
+    # Only dispatch events carry trade data.
+    if: github.event_name == 'repository_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Write the payload into the CSV files
+        env:
+          EVENT_TYPE: ${{ github.event.action }}
+          PAYLOAD: ${{ toJson(github.event.client_payload) }}
+        run: |
+          git config user.name  "hfs-publisher[bot]"
+          git config user.email "hfs-publisher@users.noreply.github.com"
+          # Two trades can close at the same moment. Each run starts from the
+          # newest main, applies its rows (duplicates are skipped) and pushes;
+          # if another run got there first it simply tries again.
+          for attempt in 1 2 3 4 5; do
+            git fetch --quiet origin main
+            git reset --quiet --hard origin/main
+            python3 .github/scripts/apply_payload.py
+            git add -A -- '*.csv'
+            if git diff --cached --quiet; then
+              echo "Nothing new to write."
+              exit 0
+            fi
+            git commit --quiet -m "HFS: ${EVENT_TYPE}"
+            if git push --quiet origin HEAD:main; then
+              echo "Pushed."
+              exit 0
+            fi
+            echo "Another update landed first - retrying (${attempt}/5)"
+            sleep $((attempt * 3))
+          done
+          echo "Could not push after 5 attempts." >&2
+          exit 1
+
+  deploy:
+    needs: update-data
+    # Deploy after a successful data update, and on push / manual runs
+    # (where update-data is skipped).
+    if: always() && (needs.update-data.result == 'success' || needs.update-data.result == 'skipped')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main          # the newest data, not the commit that started this run
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - id: deployment
+        uses: actions/deploy-pages@v4

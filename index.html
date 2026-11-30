@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hourly FVG Sweep EA | Live Trading Dashboard</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <link rel="stylesheet" href="https://npmcdn.com/flatpickr/dist/themes/dark.css">
+
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <link rel="icon" href="favicon.png" />
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+
+<body>
+    <div class="container">
+        <header class="dashboard-header">
+            <div class="header-left">
+                <h1><i class="fas fa-water"></i> Hourly FVG Sweep</h1>
+                <p>H1 Trend + Fair Value Gap EA • Real-time Performance Dashboard</p>
+            </div>
+            <div class="header-right">
+                <select id="account-selector" onchange="switchAccount()" style="background: rgba(255,255,255,0.2); color: white; border: none; padding: 10px 15px; border-radius: 8px; font-weight: 600; outline: none; cursor: pointer; backdrop-filter: blur(5px);">
+                </select>
+                <button class="theme-toggle" onclick="toggleTheme()" title="Toggle Dark Mode">
+                    <i class="fas fa-moon"></i>
+                </button>
+                <div class="live-badge">
+                    <div class="pulse"></div>
+                    <span>LIVE TRADING</span>
+                </div>
+                <div class="ai-badge">
+                    <i class="fas fa-microchip"></i>
+                    <span>HFS EA v1.50</span>
+                </div>
+            </div>
+        </header>
+
+        <div class="status-bar">
+            <div class="update-info">
+                <i class="fas fa-clock"></i>
+                <div>
+                    <div class="update-text">Last Updated</div>
+                    <div class="update-time" id="last-update">Loading data...</div>
+                </div>
+            </div>
+            <div class="status-actions">
+                <a class="refresh-btn nav-btn" href="trades.html"><i class="fas fa-history"></i> Trade History</a>
+                <button class="refresh-btn" onclick="loadData()">
+                    <i class="fas fa-sync-alt"></i> Refresh
+                </button>
+            </div>
+        </div>
+
+
+        <div class="metrics-grid">
+            <div class="metric-card">
+                <div class="metric-icon trades">
+                    <i class="fas fa-chart-line"></i>
+                </div>
+                <div class="metric-info">
+                    <h3>TOTAL TRADES</h3>
+                    <div class="metric-value" id="total-trades">0</div>
+                    <div class="metric-change positive" id="trades-change">+0 today</div>
+                </div>
+            </div>
+
+            <div class="metric-card">
+                <div class="metric-icon profit">
+                    <i class="fas fa-coins"></i>
+                </div>
+                <div class="metric-info">
+                    <h3>TOTAL PROFIT</h3>
+                    <div class="metric-value" id="total-profit">0.00</div>
+                    <div class="metric-change positive" id="profit-change">+0.00%</div>
+                </div>
+            </div>
+
+            <div class="metric-card">
+                <div class="metric-icon accuracy">
+                    <i class="fas fa-bullseye"></i>
+                </div>
+                <div class="metric-info">
+                    <h3>WIN RATE</h3>
+                    <div class="metric-value" id="accuracy-value">--%</div>
+                    <div class="metric-change" id="accuracy-trend"></div>
+                </div>
+            </div>
+
+            <div class="metric-card">
+                <div class="metric-icon signals">
+                    <i class="fas fa-bolt"></i>
+                </div>
+                <div class="metric-info">
+                    <h3>OPEN TRADES</h3>
+                    <div class="metric-value" id="active-signals">0</div>
+                    <div class="metric-change positive" id="signals-trend">Live</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="chart-section">
+            <div class="chart-header">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <h2 style="font-size:20px; font-weight:700;"><i class="fas fa-chart-area" style="color:var(--primary)"></i> Portfolio Growth</h2>
+                    <div style="font-size: 14px; color: var(--gray);" id="chart-info">
+                        All Time
+                    </div>
+                </div>
+                
+                <div class="chart-period-selector">
+                    <button class="chart-period-btn" onclick="setChartPeriod('day')">1D</button>
+                    <button class="chart-period-btn" onclick="setChartPeriod('week')">1W</button>
+                    <button class="chart-period-btn" onclick="setChartPeriod('month')">1M</button>
+                    <button class="chart-period-btn" onclick="setChartPeriod('year')">1Y</button>
+                    <button class="chart-period-btn active" onclick="setChartPeriod('all')">ALL</button>
+                </div>
+            </div>
+            
+            <div class="chart-container">
+                <canvas id="profit-chart"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-section">
+            <div class="calendar-split-container">
+                <div>
+                    <div class="visual-calendar-header">
+                        <h2><i class="fas fa-calendar-check"></i> Monthly Performance</h2>
+                        <div style="display:flex; align-items:center; gap: 10px;">
+                            <button class="cal-nav-btn" onclick="changeCalendarMonth(-1)"><i class="fas fa-chevron-left"></i></button>
+                            <div id="visual-calendar-month"
+                                style="font-weight:700; font-size: 18px; width: 150px; text-align:center;">
+                                Month Year
+                            </div>
+                            <button class="cal-nav-btn" onclick="changeCalendarMonth(1)"><i class="fas fa-chevron-right"></i></button>
+                        </div>
+                    </div>
+
+                    <div class="calendar-grid-header"
+                        style="display:grid; grid-template-columns: repeat(7, 1fr); margin-bottom: 10px;">
+                        <div class="day-header">Sun</div>
+                        <div class="day-header">Mon</div>
+                        <div class="day-header">Tue</div>
+                        <div class="day-header">Wed</div>
+                        <div class="day-header">Thu</div>
+                        <div class="day-header">Fri</div>
+                        <div class="day-header">Sat</div>
+                    </div>
+
+                    <div id="visual-calendar-body" class="calendar-grid">
+                    </div>
+                </div>
+
+                <div class="weekly-stats-container">
+                    <div class="month-stats-header">
+                        <div style="font-weight:700; font-size:16px;">Monthly Stats</div>
+                        <div id="month-total-pnl" style="font-weight:800; font-size:16px; color:var(--success)">0.00
+                        </div>
+                    </div>
+
+                    <div id="weekly-breakdown-list">
+                    </div>
+
+                    <div class="mini-stat-grid">
+                        <div class="mini-stat">
+                            <div class="mini-stat-label">Win Rate</div>
+                            <div class="mini-stat-value" id="month-win-rate" style="color:var(--primary)">0%</div>
+                        </div>
+                        <div class="mini-stat">
+                            <div class="mini-stat-label">Avg Win</div>
+                            <div class="mini-stat-value" id="month-avg-win" style="color:var(--success)">0</div>
+                        </div>
+                        <div class="mini-stat">
+                            <div class="mini-stat-label">Avg Loss</div>
+                            <div class="mini-stat-value" id="month-avg-loss" style="color:var(--danger)">0</div>
+                        </div>
+                        <div class="mini-stat">
+                            <div class="mini-stat-label">Trades</div>
+                            <div class="mini-stat-value" id="month-total-trades">0</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="calendar-section">
+            <div class="calendar-header">
+                <h2><i class="fas fa-list-alt"></i> Trading Journal</h2>
+                <div class="period-selector">
+                    <button class="period-btn active" onclick="setPeriod('day')">Day</button>
+                    <button class="period-btn" onclick="setPeriod('week')">Week</button>
+                    <button class="period-btn" onclick="setPeriod('month')">Month</button>
+                    <button class="period-btn" onclick="setPeriod('all')">All Time</button>
+                </div>
+            </div>
+
+            <div class="calendar-container">
+                <div class="date-picker-container">
+                    <h3 style="margin-bottom: 15px; color: var(--dark); font-weight: 600;">
+                        <i class="far fa-calendar"></i> Select Date Range
+                    </h3>
+                    <input type="text" id="date-range-picker" placeholder="Select date range..."
+                        style="width: 100%; padding: 12px; border-radius: 10px; border: 1px solid rgba(0,0,0,0.1); margin-bottom: 20px;">
+
+                    <div class="period-summary">
+                        <div style="margin-bottom: 15px;">
+                            <h4 style="color: var(--dark); font-weight: 600; margin-bottom: 5px;">
+                                <i class="fas fa-filter"></i> Selected Period
+                            </h4>
+                            <p id="selected-period" style="color: var(--gray); font-size: 14px;">Today</p>
+                        </div>
+
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <div>
+                                <div style="font-size: 12px; color: var(--gray);">Period Performance</div>
+                                <div id="period-pnl" style="font-size: 24px; font-weight: 800; color: var(--success);">
+                                    $0.00</div>
+                            </div>
+                            <div style="text-align: right;">
+                                <div style="font-size: 12px; color: var(--gray);">Win Rate</div>
+                                <div id="period-win-rate"
+                                    style="font-size: 24px; font-weight: 800; color: var(--primary);">0%</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="summary-stats">
+                        <div class="summary-stat">
+                            <div class="value" id="period-total-trades">0</div>
+                            <div class="label">Total Trades</div>
+                        </div>
+                        <div class="summary-stat">
+                            <div class="value" id="period-total-profit" style="color: var(--success);">0.00</div>
+                            <div class="label">Total Profit</div>
+                        </div>
+                        <div class="summary-stat">
+                            <div class="value" id="period-winning-trades">0</div>
+                            <div class="label">Winning Trades</div>
+                        </div>
+                        <div class="summary-stat">
+                            <div class="value" id="period-average-profit">0.00</div>
+                            <div class="label">Avg Profit/Trade</div>
+                        </div>
+                    </div>
+
+                    <div class="period-trades">
+                        <h3 style="margin-bottom: 15px; color: var(--dark); font-weight: 600;">
+                            <i class="fas fa-list"></i> Trades in Selected Period
+                        </h3>
+                        <div class="trades-list" id="period-trades-list">
+                            <div class="no-trades">
+                                <i class="fas fa-chart-bar"></i>
+                                <h4>No trades in selected period</h4>
+                                <p>Select a date range to view trades</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer class="dashboard-footer">
+            <p>© 2026 Monte Ntuli • Hourly FVG Sweep EA for MetaTrader 5</p>
+            <p>Dashboard refreshes every 30 seconds • Trades appear a minute or two after they close • Past results do not guarantee future results</p>
+        </footer>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+
+    <script src="assets/config.js"></script>
+    <script>
+        // --- 1. GLOBAL STATE ---
+        let currentAccount = ACCOUNTS[0].key;
+
+        let previousMetrics = {
+            totalTrades: 0,
+            totalProfit: 0,
+            accuracy: 0
+        };
+
+        let allTrades = [];
+        let currentPeriod = 'day';
+        let dateRangePicker;
+        let profitChart;
+        let cumulativeProfitHistory = [];
+        let currentChartPeriod = 'all';
+
+        // Visual Calendar State
+        let calendarDate = new Date(); // Defaults to today
+
+        // Pagination State
+
+        // --- 2. INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', function () {
+            // Account selector from CONFIG
+            const sel = document.getElementById('account-selector');
+            ACCOUNTS.forEach(a => {
+                const o = document.createElement('option');
+                o.value = a.key; o.textContent = a.label; o.style.color = 'black';
+                sel.appendChild(o);
+            });
+            if (ACCOUNTS.length < 2) sel.style.display = 'none';
+            // Check for saved theme preference
+            const savedTheme = safeGet('hfs_theme');
+            if(savedTheme === 'dark') {
+                document.body.classList.add('dark-mode');
+                // Update icon
+                const icon = document.querySelector('.theme-toggle i');
+                icon.classList.remove('fa-moon');
+                icon.classList.add('fa-sun');
+            }
+
+            // Initialize Calendar
+            dateRangePicker = flatpickr("#date-range-picker", {
+                mode: "range",
+                dateFormat: "Y-m-d",
+                defaultDate: "today",
+                onChange: function (selectedDates, dateStr, instance) {
+                    if (selectedDates.length === 2) {
+                        updateCalendarTrades(selectedDates[0], selectedDates[1]);
+                    }
+                }
+            });
+
+            // Set default date range to today and load initial data
+            const today = new Date();
+            dateRangePicker.setDate([today, today]);
+            loadData();
+            
+            // Initial render of visual calendar
+            renderVisualCalendar();
+        });
+
+        // --- THEME TOGGLE FUNCTION ---
+        function toggleTheme() {
+            document.body.classList.toggle('dark-mode');
+            const isDark = document.body.classList.contains('dark-mode');
+            
+            // Save preference
+            safeSet('hfs_theme', isDark ? 'dark' : 'light');
+            
+            // Toggle Icon
+            const icon = document.querySelector('.theme-toggle i');
+            if(isDark) {
+                icon.classList.remove('fa-moon');
+                icon.classList.add('fa-sun');
+            } else {
+                icon.classList.remove('fa-sun');
+                icon.classList.add('fa-moon');
+            }
+
+            // Force chart update to pick up new CSS variables/colors if strictly bound
+            if(profitChart) {
+                profitChart.update();
+            }
+        }
+
+        // --- ACCOUNT SWITCH FUNCTION ---
+        function switchAccount() {
+            currentAccount = document.getElementById('account-selector').value;
+            
+            // Clear current data immediately so the UI doesn't look stuck
+            allTrades = [];
+            cumulativeProfitHistory = [];
+            
+            // Fetch the new account's data
+            loadData(); 
+        }
+
+        // --- 3. CORE FUNCTIONS ---
+
+        function setChartPeriod(period) {
+            currentChartPeriod = period;
+            
+            // Update buttons
+            // Highlight by period, not by the click event: this also runs after every data load,
+            // when there is no click (Sentinel's version threw here and left the chart empty).
+            document.querySelectorAll('.chart-period-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.getAttribute('onclick') === `setChartPeriod('${period}')`);
+            });
+
+            // Calculate dates based on period relative to today
+            const today = new Date();
+            let startDate = new Date();
+            const endDate = new Date(); // Always end now
+
+            // Update Label
+            const chartInfo = document.getElementById('chart-info');
+
+            switch(period) {
+                case 'day':
+                    startDate.setHours(0,0,0,0);
+                    chartInfo.textContent = "Today";
+                    break;
+                case 'week':
+                    startDate.setDate(today.getDate() - 7);
+                    chartInfo.textContent = "Past 7 Days";
+                    break;
+                case 'month':
+                    startDate.setMonth(today.getMonth() - 1);
+                    chartInfo.textContent = "Past 30 Days";
+                    break;
+                case 'year':
+                    startDate.setFullYear(today.getFullYear() - 1);
+                    chartInfo.textContent = "Past Year";
+                    break;
+                case 'all':
+                    if (cumulativeProfitHistory.length > 0) {
+                        startDate = new Date(cumulativeProfitHistory[0].time);
+                    } else {
+                        startDate = new Date(2000, 0, 1);
+                    }
+                    chartInfo.textContent = "All Time";
+                    break;
+            }
+
+            renderProfitChart(startDate, endDate);
+        }
+
+        function setPeriod(period) {
+            currentPeriod = period;
+
+            // Update active button styling
+            document.querySelectorAll('.period-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+
+            // Update date picker based on selection
+            const today = new Date();
+            let startDate, endDate;
+
+            switch (period) {
+                case 'day':
+                    startDate = today;
+                    endDate = today;
+                    document.getElementById('selected-period').textContent = 'Today';
+                    break;
+                case 'week':
+                    startDate = new Date(today);
+                    startDate.setDate(today.getDate() - today.getDay()); 
+                    endDate = new Date(today);
+                    endDate.setDate(today.getDate() + (6 - today.getDay())); 
+                    document.getElementById('selected-period').textContent = 'This Week';
+                    break;
+                case 'month':
+                    startDate = new Date(today.getFullYear(), today.getMonth(), 1);
+                    endDate = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+                    document.getElementById('selected-period').textContent = 'This Month';
+                    break;
+                case 'all':
+                    startDate = new Date(2000, 0, 1); 
+                    endDate = new Date(2100, 0, 1); 
+                    document.getElementById('selected-period').textContent = 'All Time';
+                    break;
+            }
+
+            dateRangePicker.setDate([startDate, endDate]);
+            updateCalendarTrades(startDate, endDate);
+        }
+
+        function updateCalendarTrades(startDate, endDate) {
+            if (allTrades.length === 0) return;
+
+            // Filter trades
+            const filteredTrades = allTrades.filter(trade => {
+                const tradeDate = new Date(trade.exitTime);
+                if (isNaN(tradeDate)) return false; // Skip invalid dates
+                const d = new Date(tradeDate.getFullYear(), tradeDate.getMonth(), tradeDate.getDate());
+                const s = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+                const e = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate());
+                return d >= s && d <= e;
+            });
+
+            // Calculate statistics
+            let totalProfit = 0;
+            let winningTrades = 0;
+
+            filteredTrades.forEach(trade => {
+                totalProfit += trade.profit;
+                if (trade.profit > 0) winningTrades++;
+            });
+
+            const totalTrades = filteredTrades.length;
+            const winRate = totalTrades > 0 ? Math.round((winningTrades / totalTrades) * 100) : 0;
+            const avgProfit = totalTrades > 0 ? totalProfit / totalTrades : 0;
+
+            // Update UI Elements
+            document.getElementById('period-total-trades').textContent = totalTrades;
+            
+            const pnlEl = document.getElementById('period-total-profit');
+            pnlEl.textContent = `${CURRENCY}${totalProfit.toFixed(2)}`;
+            pnlEl.style.color = totalProfit >= 0 ? 'var(--success)' : 'var(--danger)';
+
+            document.getElementById('period-winning-trades').textContent = winningTrades;
+            
+            const avgEl = document.getElementById('period-average-profit');
+            avgEl.textContent = `${CURRENCY}${avgProfit.toFixed(2)}`;
+            avgEl.style.color = avgProfit >= 0 ? 'var(--success)' : 'var(--danger)';
+
+            const mainPnl = document.getElementById('period-pnl');
+            mainPnl.textContent = `${CURRENCY}${totalProfit.toFixed(2)}`;
+            mainPnl.style.color = totalProfit >= 0 ? 'var(--success)' : 'var(--danger)';
+
+            const winRateEl = document.getElementById('period-win-rate');
+            winRateEl.textContent = `${winRate}%`;
+            winRateEl.style.color = winRate >= 50 ? 'var(--success)' : 'var(--danger)';
+
+            renderPeriodTrades(filteredTrades);
+            
+            const formatDate = (date) => date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            if (startDate.getTime() === endDate.getTime()) {
+                document.getElementById('selected-period').textContent = formatDate(startDate);
+            } else {
+                document.getElementById('selected-period').textContent = `${formatDate(startDate)} - ${formatDate(endDate)}`;
+            }
+        }
+
+        function renderPeriodTrades(trades) {
+            const listContainer = document.getElementById('period-trades-list');
+            
+            if (trades.length === 0) {
+                listContainer.innerHTML = `
+                    <div class="no-trades">
+                        <i class="fas fa-chart-bar"></i>
+                        <h4>No trades in selected period</h4>
+                        <p>Select a different date range to view trades</p>
+                    </div>`;
+                return;
+            }
+
+            const sorted = [...trades].sort((a, b) => new Date(b.exitTime) - new Date(a.exitTime));
+            
+            let html = '';
+            sorted.forEach(t => {
+                const dateObj = new Date(t.exitTime);
+                const timeStr = !isNaN(dateObj) ? dateObj.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '--:--';
+                const dateStr = !isNaN(dateObj) ? dateObj.toLocaleDateString() : '';
+                const profitClass = t.profit >= 0 ? 'profit-positive' : 'profit-negative';
+                
+                html += `
+                    <div class="trade-item">
+                        <div class="trade-info">
+                            <div class="trade-symbol">${t.symbol} • ${t.direction} 
+                                <span style="font-size:12px; color:var(--gray); margin-left:10px;">${dateStr} ${timeStr}</span>
+                            </div>
+                            <div class="trade-meta">
+                                <span>Entry: ${parseFloat(t.entryPrice).toFixed(5)}</span>
+                                <span>Exit: ${parseFloat(t.exitPrice).toFixed(5)}</span>
+                                <span>Lot: ${t.lot}</span>
+                            </div>
+                        </div>
+                        <div class="trade-profit ${profitClass}">${t.profit >= 0 ? '+' : ''}${CURRENCY}${t.profit.toFixed(2)}</div>
+                    </div>
+                `;
+            });
+            listContainer.innerHTML = html;
+        }
+
+        function changeCalendarMonth(delta) {
+            calendarDate.setMonth(calendarDate.getMonth() + delta);
+            renderVisualCalendar();
+        }
+
+        function renderVisualCalendar() {
+            const year = calendarDate.getFullYear();
+            const month = calendarDate.getMonth();
+            const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+            document.getElementById('visual-calendar-month').innerText = `${monthNames[month]} ${year}`;
+
+            const firstDay = new Date(year, month, 1);
+            const lastDay = new Date(year, month + 1, 0);
+            const daysInMonth = lastDay.getDate();
+            const startingDay = firstDay.getDay();
+
+            const grid = document.getElementById('visual-calendar-body');
+            grid.innerHTML = '';
+
+            const dailyData = {};
+            let monthTrades = [];
+            
+            if(allTrades.length > 0) {
+                allTrades.forEach(trade => {
+                    const tDate = new Date(trade.exitTime);
+                    if(tDate.getFullYear() === year && tDate.getMonth() === month) {
+                        monthTrades.push(trade);
+                        const day = tDate.getDate();
+                        if(!dailyData[day]) dailyData[day] = { pnl: 0, count: 0 };
+                        dailyData[day].pnl += trade.profit;
+                        dailyData[day].count += 1;
+                    }
+                });
+            }
+
+            for(let i = 0; i < startingDay; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'cal-cell empty';
+                grid.appendChild(cell);
+            }
+
+            for(let day = 1; day <= daysInMonth; day++) {
+                const cell = document.createElement('div');
+                cell.className = 'cal-cell';
+                
+                const data = dailyData[day];
+                
+                if(data) {
+                    if(data.pnl > 0) cell.classList.add('profit');
+                    else if(data.pnl < 0) cell.classList.add('loss');
+                    
+                    const shortPnl = (data.pnl >= 0 ? '+' : '-') + CURRENCY + 
+                        (Math.abs(data.pnl) >= 1000 
+                            ? (Math.abs(data.pnl)/1000).toFixed(1) + 'K' 
+                            : Math.abs(data.pnl).toFixed(0));
+
+                    cell.innerHTML = `
+                        <div class="cal-date">${day}</div>
+                        <div class="cal-data">
+                            <div class="cal-pnl">${shortPnl}</div>
+                            <div class="cal-trades">${data.count} trade${data.count > 1 ? 's' : ''}</div>
+                        </div>
+                    `;
+                } else {
+                    cell.innerHTML = `<div class="cal-date">${day}</div>`;
+                }
+                
+                grid.appendChild(cell);
+            }
+            
+            calculateWeeklyStats(monthTrades, year, month);
+        }
+        
+        function calculateWeeklyStats(monthTrades, year, month) {
+            let totalPnL = 0;
+            let wins = 0;
+            let winAmt = 0;
+            let losses = 0;
+            let lossAmt = 0;
+            
+            monthTrades.forEach(t => {
+                totalPnL += t.profit;
+                if(t.profit > 0) { wins++; winAmt += t.profit; }
+                else { losses++; lossAmt += Math.abs(t.profit); }
+            });
+            
+            const totalCount = monthTrades.length;
+            const winRate = totalCount > 0 ? Math.round((wins / totalCount) * 100) : 0;
+            const avgWin = wins > 0 ? Math.round(winAmt / wins) : 0;
+            const avgLoss = losses > 0 ? Math.round(lossAmt / losses) : 0;
+            
+            const pnlEl = document.getElementById('month-total-pnl');
+            pnlEl.innerText = (totalPnL >= 0 ? '+' : '-') + CURRENCY + Math.abs(totalPnL).toFixed(2);
+            pnlEl.style.color = totalPnL >= 0 ? 'var(--success)' : 'var(--danger)';
+            
+            document.getElementById('month-win-rate').innerText = winRate + '%';
+            document.getElementById('month-avg-win').innerText = CURRENCY + avgWin;
+            document.getElementById('month-avg-loss').innerText = CURRENCY + avgLoss;
+            document.getElementById('month-total-trades').innerText = totalCount;
+            
+            const weekStats = {};
+            const getWeekNum = (dateObj) => {
+                const firstDayOfMonth = new Date(dateObj.getFullYear(), dateObj.getMonth(), 1);
+                const offset = firstDayOfMonth.getDay();
+                const day = dateObj.getDate();
+                return Math.ceil((day + offset) / 7);
+            };
+            const activeDaysPerWeek = {}; 
+
+            monthTrades.forEach(t => {
+                const tDate = new Date(t.exitTime);
+                const weekNum = getWeekNum(tDate);
+                
+                if(!weekStats[weekNum]) {
+                     weekStats[weekNum] = { pnl: 0, trades: 0 };
+                     activeDaysPerWeek[weekNum] = new Set();
+                }
+                
+                weekStats[weekNum].pnl += t.profit;
+                weekStats[weekNum].trades += 1;
+                activeDaysPerWeek[weekNum].add(tDate.getDate());
+            });
+            
+            const weekListEl = document.getElementById('weekly-breakdown-list');
+            weekListEl.innerHTML = '';
+            
+            const maxWeeks = Math.ceil((new Date(year, month+1, 0).getDate() + new Date(year, month, 1).getDay()) / 7);
+            
+            for(let i=1; i<=maxWeeks; i++) {
+                const wData = weekStats[i];
+                if(wData) {
+                    const activeDays = activeDaysPerWeek[i].size;
+                    const pnlClass = wData.pnl >= 0 ? 'var(--success)' : 'var(--danger)';
+                    const pnlStr = (wData.pnl >= 0 ? '+' : '-') + CURRENCY + Math.abs(wData.pnl).toFixed(0);
+                    
+                    weekListEl.innerHTML += `
+                        <div class="week-item">
+                            <div>
+                                <div class="week-label">Week ${i}</div>
+                                <div class="week-meta">${activeDays} days active • ${wData.trades} trades</div>
+                            </div>
+                            <div class="week-val" style="color: ${pnlClass}">${pnlStr}</div>
+                        </div>
+                    `;
+                } else {
+                       weekListEl.innerHTML += `
+                        <div class="week-item" style="opacity: 0.5;">
+                            <div><div class="week-label">Week ${i}</div></div>
+                            <div class="week-val" style="color: var(--gray)">-</div>
+                        </div>
+                    `;
+                }
+            }
+        }
+
+        function renderProfitChart(startDate, endDate) {
+            const canvas = document.getElementById('profit-chart');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+
+            let labels = [];
+            let dataPoints = [];
+
+            // 1. Calculate Data
+            if (cumulativeProfitHistory.length === 0) {
+                // Feed it a flatline so it animates to zero
+                labels = [startDate, endDate];
+                dataPoints = [0, 0];
+            } else {
+                const lastPointBefore = cumulativeProfitHistory.filter(p => p.time < startDate).pop();
+                const startingProfit = lastPointBefore ? lastPointBefore.cumulative : 0;
+
+                const periodHistory = cumulativeProfitHistory.filter(p => {
+                    const pointTime = p.time.getTime();
+                    const s = new Date(startDate).setHours(0,0,0,0);
+                    const e = new Date(endDate).setHours(23,59,59,999);
+                    return pointTime >= s && pointTime <= e;
+                });
+
+                labels.push(startDate);
+                dataPoints.push(startingProfit);
+
+                periodHistory.forEach(p => {
+                    labels.push(p.time);
+                    dataPoints.push(p.cumulative);
+                });
+
+                if (periodHistory.length === 0) {
+                    labels.push(endDate);
+                    dataPoints.push(startingProfit);
+                }
+            }
+
+            // 2. SMOOTH ANIMATION: If chart exists, just update the data instead of destroying it
+            if (profitChart) {
+                profitChart.data.labels = labels;
+                profitChart.data.datasets[0].data = dataPoints;
+                profitChart.update();
+                return;
+            }
+
+            // 3. Draw chart for the very first time
+            const gradient = ctx.createLinearGradient(0, 0, 0, 350);
+            gradient.addColorStop(0, 'rgba(67, 97, 238, 0.3)');
+            gradient.addColorStop(1, 'rgba(67, 97, 238, 0)');
+
+            profitChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Cumulative Profit',
+                        data: dataPoints,
+                        backgroundColor: gradient,
+                        borderColor: 'var(--primary)',
+                        borderWidth: 2.5,
+                        pointRadius: 0,
+                        pointHoverRadius: 6,
+                        pointBackgroundColor: 'var(--primary)',
+                        pointHoverBorderColor: 'white',
+                        pointHoverBorderWidth: 2,
+                        tension: 0.4,
+                        fill: true,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            type: 'time',
+                            time: { unit: 'day', tooltipFormat: 'MMM dd, yyyy HH:mm' },
+                            grid: { display: false },
+                            ticks: { color: 'var(--gray)', font: { size: 12 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 7 }
+                        },
+                        y: {
+                            beginAtZero: false,
+                            grid: { color: 'rgba(0,0,0,0.05)', drawBorder: false },
+                            ticks: {
+                                color: 'var(--gray)', font: { size: 12 },
+                                callback: function(value) { return CURRENCY + value.toLocaleString(); }
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            enabled: true, mode: 'index', intersect: false,
+                            backgroundColor: 'var(--dark)', titleFont: { size: 14, weight: 'bold' },
+                            bodyFont: { size: 12 }, padding: 12, cornerRadius: 8, displayColors: false,
+                            callbacks: {
+                                label: function(context) {
+                                    return 'Cumulative P/L: ' + new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(context.parsed.y);
+                                }
+                            }
+                        }
+                    },
+                    interaction: { mode: 'index', intersect: false }
+                }
+            });
+        }
+
+        async function loadData() {
+            const refreshBtn = document.querySelector('.refresh-btn');
+            const originalText = refreshBtn.innerHTML;
+            refreshBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Refreshing...';
+            refreshBtn.disabled = true;
+
+            try {
+                const [tradeRes, signalRes] = await Promise.allSettled([
+                    fetch(`${FILE_PREFIX}_TradeCloseLog_${currentAccount}.csv?t=` + new Date().getTime()),
+                    fetch(`${FILE_PREFIX}_OpenTrades_${currentAccount}.csv?t=` + new Date().getTime())
+                ]);
+
+                // Handle Trade Data (Table, Chart, Calendar)
+                if (tradeRes.status === 'fulfilled') {
+                    if (tradeRes.value.ok) {
+                        const text = await tradeRes.value.text();
+                        processTradeData(text);
+                    } else {
+                        console.warn("Trade log file not found. Clearing dashboard for this account.");
+                        processTradeData(""); // Forces chart, calendar, and table to wipe clean
+                    }
+                }
+
+                // Handle Live Signals
+                if (signalRes.status === 'fulfilled') {
+                    if (signalRes.value.ok) {
+                        const text = await signalRes.value.text();
+                        processSignalData(text);
+                    } else {
+                        processSignalData(""); // Forces signals to wipe clean
+                    }
+                }
+
+                const now = new Date();
+                document.getElementById('last-update').innerText = now.toLocaleTimeString();
+                
+                const bar = document.querySelector('.update-time');
+                bar.style.background = 'var(--success)';
+                setTimeout(() => bar.style.background = 'rgba(67, 97, 238, 0.1)', 1000);
+
+            } catch (err) {
+                console.error(err);
+                showErrorState();
+            } finally {
+                refreshBtn.innerHTML = originalText;
+                refreshBtn.disabled = false;
+            }
+        }
+
+       function processTradeData(data) {
+            const rows = data.split('\n').filter(r => r.trim() !== '');
+            // FIX: Safely check if rows exist before looking for headers
+            const dataRows = rows.length > 0 && rows[0].includes('ExitTime') ? rows.slice(1) : rows;
+
+            allTrades = [];
+            let totalProfit = 0;
+            let winningTrades = 0;
+
+            dataRows.forEach(row => {
+                const cols = row.split(',');
+                if (cols.length < 5) return; 
+
+                const profit = parseFloat(cols[6]) || 0;
+                let direction = cols[2] ? cols[2] : 'Unknown';
+                
+                const trade = {
+                    exitTime: cols[0].replace(/\./g, '-').replace(' ', 'T'), 
+                    symbol: cols[1].trim(),
+                    direction: direction.trim(),
+                    lot: cols[3].trim(),
+                    entryPrice: cols[4].trim(),
+                    exitPrice: cols[5].trim(),
+                    profit: profit,
+                    result: (cols[7] || '-').trim() 
+                };
+
+                if (!isNaN(new Date(trade.exitTime))) {
+                    allTrades.push(trade);
+                    totalProfit += profit;
+                    if (profit > 0) winningTrades++;
+                }
+            });
+
+            const sortedTradesForHistory = [...allTrades].sort((a, b) => new Date(a.exitTime) - new Date(b.exitTime));
+            let runningProfit = 0;
+            cumulativeProfitHistory = sortedTradesForHistory.map(trade => {
+                runningProfit += trade.profit;
+                return { time: new Date(trade.exitTime), cumulative: runningProfit };
+            });
+
+            document.getElementById('total-trades').textContent = allTrades.length;
+            document.getElementById('total-profit').textContent = `${totalProfit < 0 ? '-' : ''}${CURRENCY}${Math.abs(totalProfit).toFixed(2)}`;
+
+            const profitChange = totalProfit - previousMetrics.totalProfit;
+            const tradesChange = allTrades.length - previousMetrics.totalTrades;
+
+            const pChangeEl = document.getElementById('profit-change');
+            pChangeEl.textContent = `${profitChange >= 0 ? '+' : ''}${CURRENCY}${profitChange.toFixed(2)}`;
+            pChangeEl.className = `metric-change ${profitChange >= 0 ? 'positive' : 'negative'}`;
+
+            const tChangeEl = document.getElementById('trades-change');
+            tChangeEl.textContent = `${tradesChange > 0 ? '+' : ''}${tradesChange} today`;
+            tChangeEl.className = `metric-change ${tradesChange > 0 ? 'positive' : 'negative'}`;
+
+            calculateAccuracy();
+
+            const dates = dateRangePicker.selectedDates;
+            if(dates.length === 2) updateCalendarTrades(dates[0], dates[1]);
+            
+            renderVisualCalendar();
+            
+            try {
+                setChartPeriod(currentChartPeriod);
+            } catch (e) {
+                console.error("Chart Error:", e);
+            }
+
+            previousMetrics.totalProfit = totalProfit;
+            previousMetrics.totalTrades = allTrades.length;
+        }
+
+        // Only the OPEN TRADES card uses this file now.
+        function processSignalData(data) {
+            const rows = data.split('\n').filter(r => r.trim() !== '');
+            const n = rows.length > 0 && rows[0].includes('Time') ? rows.length - 1 : rows.length;
+            document.getElementById('active-signals').textContent = n;
+        }
+
+        function calculateAccuracy() {
+            if (allTrades.length === 0) return;
+            
+            const recent = allTrades.slice(-50);
+            const wins = recent.filter(t => t.profit > 0).length;
+            const rate = Math.round((wins / recent.length) * 100);
+
+            const accVal = document.getElementById('accuracy-value');
+            accVal.textContent = `${rate}%`;
+            
+            if (rate >= 60) accVal.style.color = 'var(--success)';
+            else if (rate >= 40) accVal.style.color = 'var(--warning)';
+            else accVal.style.color = 'var(--danger)';
+
+            document.getElementById('accuracy-trend').textContent = `Based on last ${recent.length} trades`;
+        }
+
+        function showErrorState() {
+            const el = document.getElementById('last-update');
+            el.innerText = 'Connection failed - check the MT5 publisher';
+            el.style.color = 'var(--danger)';
+        }
+
+        setInterval(loadData, 30000);
+    </script>
+</body>
+</html>
