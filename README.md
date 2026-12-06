@@ -51,6 +51,7 @@ GitHub -> Settings -> Developer settings -> **Fine-grained tokens** -> Generate:
 1. Copy `mt5/HFS_Publisher.mq5` to `MQL5\Services\` and compile it in MetaEditor.
 2. Tools -> Options -> Expert Advisors -> **Allow WebRequest for listed URL** -> add `https://api.github.com`.
 3. Navigator -> **Services** -> right-click *HFS_Publisher* -> **Add Service**. Set:
+   - `InpAccountLogin` = your MT5 login number (**required** - the publisher pauses on any other login, so switching accounts never mixes trades)
    - `InpAccountKey` = `Acc1` (must match `ACCOUNTS` in `index.html`)
    - `InpMagics` = the EA's magic number (`880360` by default)
    - `InpMode`, `InpOwner`, `InpRepo`, `InpToken`
@@ -67,7 +68,7 @@ const ACCOUNTS = [
 const CURRENCY = '$';     // 'R' for a rand account
 const FILE_PREFIX = 'HFS';
 ```
-Add an account by adding a line here and running a second publisher with that `InpAccountKey`.
+Add an account by adding a line here and running a second publisher with that account's `InpAccountLogin` and the new `InpAccountKey`.
 
 ## Data format
 

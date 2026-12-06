@@ -28,13 +28,16 @@
 //|      allow WebRequest for  https://api.github.com                 |
 //|   3. Navigator -> Services -> right-click -> Add Service, fill in |
 //|      the inputs, then Start.                                      |
+//|  v1.10: InpAccountLogin locks the publisher to ONE MT5 login.     |
+//|  Switch the terminal to another account and it pauses instead of  |
+//|  sending that account's trades under InpAccountKey.               |
 //|  The token is a fine-grained GitHub token for THIS repo only,     |
 //|  permission "Contents: Read and write". Never share it.           |
 //+------------------------------------------------------------------+
 #property service
 #property copyright   "Copyright 2026, Monte Ntuli"
 #property link        "https://montesolutions.netlify.app/"
-#property version     "1.00"
+#property version     "1.10"
 #property description "Publishes HFS EA trades to the GitHub Pages dashboard."
 
 enum ENUM_PUB_MODE
@@ -45,6 +48,7 @@ enum ENUM_PUB_MODE
 };
 
 input group "=== What to publish ==="
+input long          InpAccountLogin   = 0;           // MT5 login number this publisher belongs to (REQUIRED - other logins are ignored)
 input string        InpAccountKey     = "Acc1";      // Account key (must match ACCOUNTS in index.html)
 input string        InpMagics         = "880360";    // Magic numbers, comma separated (empty = every EA, never manual trades)
 input string        InpFilePrefix     = "HFS";       // File prefix (must match FILE_PREFIX in index.html)
@@ -613,8 +617,42 @@ bool DispatchNewTrades(const string closedCsv)
 //====================================================================
 //  ONE CYCLE
 //====================================================================
+//+------------------------------------------------------------------+
+//| Account lock (v1.10). The terminal can be switched to another     |
+//| login while this service keeps running. Without this check the    |
+//| other account's whole history was published under InpAccountKey.  |
+//| Now nothing is read, written or sent unless the terminal is on    |
+//| InpAccountLogin. Publishing resumes by itself on switching back.  |
+//+------------------------------------------------------------------+
+bool g_paused = false;
+
+bool OnRightAccount()
+{
+   long login = AccountInfoInteger(ACCOUNT_LOGIN);
+   if(login == InpAccountLogin)
+   {
+      if(g_paused)
+      {
+         g_paused = false;
+         Log(StringFormat("Back on account %I64d - publishing again as '%s'.", login, InpAccountKey));
+      }
+      return(true);
+   }
+   if(!g_paused)
+   {
+      g_paused = true;
+      Log(StringFormat("PAUSED: the terminal is logged into %I64d, but this publisher belongs to %I64d ('%s'). "
+                       "Nothing is published until you switch back. To publish this account too, add a second "
+                       "service with its own InpAccountLogin and a new InpAccountKey (e.g. Acc2).",
+                       login, InpAccountLogin, InpAccountKey));
+   }
+   return(false);
+}
+
 void Cycle()
 {
+   if(!OnRightAccount()) return;
+
    ulong  maxTicket = 0;
    string closedCsv = BuildClosed(maxTicket);
    if(closedCsv == "") return;                         // history not ready yet
@@ -682,6 +720,12 @@ void OnStart()
       return;
    }
    if(!ParseMagics()) return;
+   if(InpAccountLogin <= 0)
+   {
+      Log(StringFormat("Set InpAccountLogin to the MT5 login this publisher belongs to (the terminal is on %I64d now). "
+                       "Trades from any other login are never published.", AccountInfoInteger(ACCOUNT_LOGIN)));
+      return;
+   }
    if(InpPollSeconds < 5 || InpHistoryDays < 1 || InpOpenEveryMin < 0 || InpMaxRowsPerSend < 1)
    {
       Log("Check the timing inputs: poll >= 5 s, history >= 1 day, rows per send >= 1.");
@@ -699,8 +743,8 @@ void OnStart()
    string modeTxt = (InpMode == PUB_LOCAL) ? "local files only"
                   : (InpMode == PUB_PUT)   ? "GitHub Contents API (PUT) -> " + InpOwner + "/" + InpRepo
                   :                          "GitHub workflow (POST /dispatches) -> " + InpOwner + "/" + InpRepo;
-   Log(StringFormat("Started. Account %I64d as '%s', magic %s, mode: %s.",
-                    AccountInfoInteger(ACCOUNT_LOGIN), InpAccountKey,
+   Log(StringFormat("Started. Publishing login %I64d only, as '%s' (terminal is on %I64d now), magic %s, mode: %s.",
+                    InpAccountLogin, InpAccountKey, AccountInfoInteger(ACCOUNT_LOGIN),
                     (InpMagics == "") ? "any EA" : InpMagics, modeTxt));
    Log("Local copies: " + TerminalInfoString(TERMINAL_COMMONDATA_PATH) + "\\Files\\" + g_closedName);
 
